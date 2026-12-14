@@ -1,0 +1,63 @@
+name: 厦航积分票自动跟踪
+
+on:
+  # 每 6 小时采集一次；GitHub 定时可能延迟数分钟，属正常现象。
+  schedule:
+    - cron: '0 */6 * * *'
+  # 允许在 Actions 页面手动点击运行，方便测试。
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 避免并发运行导致状态文件互相覆盖
+concurrency:
+  group: xiamen-tracker
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 检出主分支代码
+        uses: actions/checkout@v4
+
+      - name: 恢复上次采集状态
+        run: |
+          mkdir -p site
+          git fetch origin gh-pages:refs/remotes/origin/gh-pages 2>/dev/null || true
+          git show origin/gh-pages:data.json > site/data.json 2>/dev/null || echo '{}' > site/data.json
+        continue-on-error: true
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: 运行采集与推送
+        env:
+          XIAMEN_CI: '1'
+          XIAMEN_SEARCH_URL: ${{ secrets.XIAMEN_SEARCH_URL }}
+          XIAMEN_STORAGE_STATE: ${{ secrets.XIAMEN_STORAGE_STATE }}
+          XIAMEN_TRACKS: ${{ secrets.XIAMEN_TRACKS }}
+          XIAMEN_NOTIFIERS: ${{ secrets.XIAMEN_NOTIFIERS }}
+        run: python -m ci.run
+
+      - name: 发布静态页到 GitHub Pages
+        run: |
+          cd site
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: update award prices $(date -u +%Y-%m-%dT%H:%M:%SZ)" || echo "no changes"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:gh-pages

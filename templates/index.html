@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>厦航积分票跟踪器</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✈️</text></svg>">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">✈</span>
+      <div>
+        <div class="brand-title">厦航积分票跟踪器</div>
+        <div class="brand-sub">Award Price Calendar & Tracker</div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="calendar">日历查询</button>
+      <button class="tab" data-tab="tracks">我的跟踪 <span class="badge" id="trackCount">0</span></button>
+      <button class="tab" data-tab="alerts">提醒记录</button>
+      <button class="tab" data-tab="settings">设置</button>
+    </nav>
+    <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">运行中</span></div>
+  </header>
+
+  <main>
+    <!-- ============ CALENDAR ============ -->
+    <section class="page active" id="page-calendar">
+      <div class="card controls">
+        <div class="control-row">
+          <div class="field route-field">
+            <label>出发地</label>
+            <input id="origin" list="airportList" value="XMN" placeholder="代码或城市">
+          </div>
+          <button class="swap-btn" id="swapBtn" title="交换">⇄</button>
+          <div class="field route-field">
+            <label>目的地</label>
+            <input id="destination" list="airportList" value="PEK" placeholder="代码或城市">
+          </div>
+          <datalist id="airportList"></datalist>
+          <div class="field">
+            <label>舱位</label>
+            <select id="cabin">
+              <option value="ECONOMY">经济舱</option>
+              <option value="PREMIUM_ECONOMY">乐享经济舱</option>
+              <option value="BUSINESS">商务舱</option>
+              <option value="FIRST">头等舱</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>月份</label>
+            <div class="month-nav">
+              <button id="prevMonth" class="icon-btn">‹</button>
+              <input type="month" id="monthPicker">
+              <button id="nextMonth" class="icon-btn">›</button>
+            </div>
+          </div>
+          <div class="refresh-wrap">
+            <button class="btn primary" id="refreshBtn">刷新价格</button>
+            <div class="refresh-progress" id="refreshProgress" hidden>
+              <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+              <div class="progress-text" id="progressText">准备中…</div>
+            </div>
+          </div>
+        </div>
+        <div class="control-row sub-row">
+          <div class="legend">
+            <span class="legend-label">价格热度：</span>
+            <span class="legend-item"><i class="swatch cheap"></i>低</span>
+            <span class="legend-item"><i class="swatch mid"></i>中</span>
+            <span class="legend-item"><i class="swatch high"></i>高</span>
+            <span class="legend-item"><i class="swatch none"></i>无可兑</span>
+          </div>
+          <div class="last-update" id="lastUpdate"></div>
+        </div>
+      </div>
+
+      <div class="card calendar-card">
+        <div class="calendar-head" id="calendarHead"></div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </div>
+
+      <div class="card detail-card" id="detailCard" style="display:none">
+        <div class="detail-header">
+          <div>
+            <h3 id="detailTitle">日期详情</h3>
+            <div class="detail-sub" id="detailSub"></div>
+          </div>
+          <button class="icon-btn" id="closeDetail">✕</button>
+        </div>
+        <div class="detail-body">
+          <div class="detail-stats" id="detailStats"></div>
+          <div class="chart-box">
+            <div class="chart-title">价格走势（历史采集）</div>
+            <div id="historyChart" class="chart"></div>
+          </div>
+          <div class="track-box">
+            <label>跟踪此日期，降价时提醒我</label>
+            <div class="track-form">
+              <div class="field">
+                <span>目标积分（可选）</span>
+                <input type="number" id="targetMiles" placeholder="例如 12000">
+              </div>
+              <button class="btn primary" id="addTrackBtn">添加跟踪</button>
+            </div>
+            <div class="hint" id="trackHint"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TRACKS ============ -->
+    <section class="page" id="page-tracks">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>我的跟踪</h2>
+            <p class="muted">系统按设定间隔自动复查，发现新低价或达到目标价时推送提醒。</p>
+          </div>
+          <div class="actions">
+            <button class="btn" id="checkNowBtn">立即检查</button>
+            <button class="btn primary" id="addTrackManualBtn">+ 添加跟踪</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="tracksTable">
+            <thead>
+              <tr><th>航线</th><th>日期</th><th>舱位</th><th>当前积分</th><th>基准</th><th>最低</th><th>目标</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" id="manualTrackCard" style="display:none">
+        <h3>添加跟踪</h3>
+        <div class="inline-form">
+          <input id="mOrigin" list="airportList" placeholder="出发地" value="XMN">
+          <input id="mDestination" list="airportList" placeholder="目的地" value="PEK">
+          <input type="date" id="mDate">
+          <select id="mCabin">
+            <option value="ECONOMY">经济舱</option>
+            <option value="PREMIUM_ECONOMY">乐享经济舱</option>
+            <option value="BUSINESS">商务舱</option>
+            <option value="FIRST">头等舱</option>
+          </select>
+          <input type="number" id="mTarget" placeholder="目标积分（可选）">
+          <button class="btn primary" id="saveManualTrack">保存</button>
+          <button class="btn" id="cancelManualTrack">取消</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ALERTS ============ -->
+    <section class="page" id="page-alerts">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>提醒记录</h2>
+            <p class="muted">最近推送的降价提醒。</p>
+          </div>
+          <button class="btn" id="refreshAlerts">刷新</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="alertsTable">
+            <thead>
+              <tr><th>时间</th><th>航线</th><th>日期</th><th>原价</th><th>现价</th><th>降幅</th><th>推送渠道</th><th>状态</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section class="page" id="page-settings">
+      <div class="settings-grid">
+        <div class="card setting-card">
+          <h2>数据源</h2>
+          <div class="field block">
+            <label>积分票价格来源</label>
+            <select id="providerSelect"></select>
+            <p class="hint" id="providerHint"></p>
+          </div>
+
+          <div class="sub-settings" id="scraperSettings">
+            <h3>厦航网页采集</h3>
+            <p class="hint">首次使用请点击「打开登录窗口」，在弹出的浏览器中登录厦航账号，登录状态会保存在本机。</p>
+            <button class="btn" id="openLoginBtn">打开登录窗口</button>
+            <div class="field block">
+              <label>查询 URL 模板</label>
+              <input id="scraperUrl" placeholder="https://.../{origin}/{destination}/{date}">
+              <span class="hint">支持 {origin}、{destination}、{date}、{cabin} 占位符</span>
+            </div>
+            <div class="field block">
+              <label>价格元素选择器（可选）</label>
+              <input id="scraperSelector" placeholder="例如 .award-price">
+              <span class="hint">留空则自动从页面文本和网络响应中识别</span>
+            </div>
+            <label class="check"><input type="checkbox" id="scraperHeadless"> 无头模式（后台运行，不显示浏览器）</label>
+          </div>
+
+          <div class="sub-settings" id="apiSettings">
+            <h3>自定义 API</h3>
+            <div class="field block">
+              <label>URL 模板</label>
+              <input id="apiUrl" placeholder="https://api.example.com/award?from={origin}&to={destination}&date={date}">
+            </div>
+            <div class="field block">
+              <label>价格 JSON 路径</label>
+              <input id="apiPath" placeholder="data.prices[0].miles">
+              <span class="hint">用点号分隔层级，数组用 [索引]</span>
+            </div>
+          </div>
+
+          <div class="field block">
+            <label>自动刷新间隔（分钟）</label>
+            <input type="number" id="refreshInterval" min="5" value="30">
+          </div>
+          <button class="btn primary" id="saveSettingsBtn">保存数据源设置</button>
+        </div>
+
+        <div class="card setting-card">
+          <h2>降价提醒渠道</h2>
+          <p class="hint">可同时启用多个渠道。保存后可发送测试消息验证。</p>
+
+          <div class="notifier-block">
+            <label class="check"><input type="checkbox" id="wecomEnabled"> 企业微信机器人</label>
+            <div class="field block"><label>Webhook 地址</label><input id="wecomWebhook" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."></div>
+          </div>
+
+          <div class="notifier-block">
+            <label class="check"><input type="checkbox" id="dingEnabled"> 钉钉机器人</label>
+            <div class="field block"><label>Webhook 地址</label><input id="dingWebhook"></div>
+            <div class="field block"><label>加签密钥（可选）</label><input id="dingSecret"></div>
+          </div>
+
+          <div class="notifier-block">
+            <label class="check"><input type="checkbox" id="scEnabled"> Server酱（微信推送）</label>
+            <div class="field block"><label>SendKey</label><input id="scKey"></div>
+          </div>
+
+          <div class="notifier-block">
+            <label class="check"><input type="checkbox" id="mailEnabled"> 邮件</label>
+            <div class="field-row">
+              <div class="field"><label>SMTP 服务器</label><input id="mailHost" placeholder="smtp.qq.com"></div>
+              <div class="field"><label>端口</label><input type="number" id="mailPort" value="465"></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>邮箱账号</label><input id="mailUser"></div>
+              <div class="field"><label>密码/授权码</label><input type="password" id="mailPass"></div>
+            </div>
+            <div class="field block"><label>收件人（多个用逗号分隔）</label><input id="mailRecipients"></div>
+            <label class="check"><input type="checkbox" id="mailSsl" checked> 使用 SSL</label>
+          </div>
+
+          <div class="notifier-block">
+            <label class="check"><input type="checkbox" id="webhookEnabled"> 自定义 Webhook</label>
+            <div class="field block"><label>URL</label><input id="webhookUrl"></div>
+          </div>
+
+          <div class="settings-actions">
+            <button class="btn primary" id="saveNotifiersBtn">保存提醒设置</button>
+            <button class="btn" id="testNotifyBtn">发送测试消息</button>
+          </div>
+        </div>
+
+        <div class="card setting-card">
+          <h2>运行日志</h2>
+          <button class="btn" id="refreshLogs">刷新</button>
+          <div id="logList" class="log-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
