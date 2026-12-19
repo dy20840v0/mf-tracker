@@ -1,0 +1,53 @@
+{
+  "updated_at": "2026-12-19 06:36:47",
+  "tracks": {
+    "FOC-CAN-2027-01-09-ECONOMY": {
+      "origin": "FOC",
+      "destination": "CAN",
+      "flight_date": "2027-01-09",
+      "cabin": "ECONOMY",
+      "target_miles": null,
+      "enabled": true,
+      "miles": 8000,
+      "taxes": 0.0,
+      "source": "playwright",
+      "fetched_at": "2026-12-17 06:44:59",
+      "history": [
+        {
+          "t": "2026-12-14 08:59:08",
+          "miles": 8000
+        },
+        {
+          "t": "2026-12-14 09:04:41",
+          "miles": 8000
+        },
+        {
+          "t": "2026-12-14 13:43:16",
+          "miles": 8000
+        },
+        {
+          "t": "2026-12-16 06:44:29",
+          "miles": 8000
+        },
+        {
+          "t": "2026-12-16 12:43:00",
+          "miles": 8000
+        },
+        {
+          "t": "2026-12-17 06:44:59",
+          "miles": 8000
+        }
+      ],
+      "baseline_miles": 8000,
+      "lowest_miles": 8000,
+      "last_miles": 8000
+    }
+  },
+  "alerts": [],
+  "errors": [],
+  "login_alert_state": {
+    "active": false,
+    "last_alert_at": "2026-12-16 18:34:13",
+    "last_error": ""
+  }
+}
