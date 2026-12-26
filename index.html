@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>厦航积分票跟踪</title>
+<style>
+  :root { --line:#e5e7eb; --muted:#6b7280; --blue:#0b5cab; --bg:#f6f8fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+         background:var(--bg); color:#1f2937; padding:24px; }
+  .wrap { max-width:960px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px;
+          padding:20px; margin-bottom:18px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th,td { padding:10px 8px; text-align:left; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .strong { font-weight:700; }
+  .down { color:#c0392b; font-weight:700; }
+  .tag { padding:2px 8px; border-radius:20px; font-size:12px; background:#eef2ff; color:var(--blue); }
+  .section-title { font-size:16px; font-weight:700; margin:0 0 12px; }
+  .empty { color:var(--muted); padding:24px; text-align:center; }
+  a { color:var(--blue); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>厦航积分票跟踪</h1>
+  <div class="sub" id="updated">加载中…</div>
+
+  <div class="card">
+    <div class="section-title">当前跟踪</div>
+    <table id="tracks"><tbody></tbody></table>
+  </div>
+
+  <div class="card">
+    <div class="section-title">降价提醒记录</div>
+    <table id="alerts"><tbody></tbody></table>
+  </div>
+
+  <div class="sub">数据由 GitHub Actions 定时采集并发布。</div>
+</div>
+
+<script>
+function fmt(n){ if(n==null) return '—'; return Number(n)>=10000 ? (n/10000).toFixed(1).replace(/\.0$/,'')+'万' : Number(n).toLocaleString('zh-CN'); }
+async function init(){
+  let d;
+  try { const r = await fetch('data.json?t='+Date.now()); d = await r.json(); }
+  catch(e){ document.getElementById('updated').textContent='数据加载失败'; return; }
+
+  document.getElementById('updated').textContent =
+    '最近更新：' + (d.updated_at || '未知') + '　·　共 ' + Object.keys(d.tracks||{}).length + ' 个跟踪项';
+
+  const tracks = Object.values(d.tracks||{});
+  const tb1 = document.querySelector('#tracks tbody');
+  if(!tracks.length){ tb1.innerHTML='<tr><td class="empty">暂无跟踪数据</td></tr>'; }
+  else {
+    tb1.innerHTML = '<tr><th>航线</th><th>日期</th><th>舱位</th><th>当前积分</th><th>最低积分</th><th>目标</th><th>状态</th></tr>' +
+      tracks.map(t=>`<tr>
+        <td class="strong">${t.origin} → ${t.destination}</td>
+        <td>${t.flight_date}</td><td>${t.cabin||'ECONOMY'}</td>
+        <td class="strong">${fmt(t.miles)}</td><td>${fmt(t.lowest_miles)}</td>
+        <td>${fmt(t.target_miles)}</td>
+        <td><span class="tag">${t.miles?'有数据':'暂无'}</span></td>
+      </tr>`).join('');
+  }
+
+  const alerts = d.alerts||[];
+  const tb2 = document.querySelector('#alerts tbody');
+  if(!alerts.length){ tb2.innerHTML='<tr><td class="empty">暂无降价记录</td></tr>'; }
+  else {
+    tb2.innerHTML = '<tr><th>时间</th><th>航线</th><th>日期</th><th>原积分</th><th>现积分</th><th>降幅</th><th>推送</th></tr>' +
+      alerts.slice(0,30).map(a=>`<tr>
+        <td>${a.created_at||''}</td><td class="strong">${a.route||''}</td>
+        <td>${a.flight_date||''}</td><td>${fmt(a.old_miles)}</td>
+        <td class="strong">${fmt(a.new_miles)}</td>
+        <td class="down">-${fmt(a.drop_miles)}</td><td>${a.channels||'—'}</td>
+      </tr>`).join('');
+  }
+}
+init();
+</script>
+</body>
+</html>
